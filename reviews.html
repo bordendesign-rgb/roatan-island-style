@@ -216,7 +216,6 @@
       font-weight: 600;
       font-size: 0.95rem;
       transition: var(--transition);
-      padding: 0.5rem 0.25rem;
     }
 
     .nav-links a:hover, .nav-links a.active {
@@ -226,7 +225,7 @@
     .btn-whatsapp {
       background: var(--whatsapp);
       color: white !important;
-      padding: 0.65rem 1.25rem;
+      padding: 0.75rem 1.5rem;
       border-radius: 50px;
       font-weight: 700;
       display: inline-flex;
@@ -825,13 +824,13 @@
       </div>
     </div>
     <div class="footer-bottom">
-      <p>&copy; 2026 Roatan Island Style Tours. All Rights Reserved.</p>
+      <p>© 2026 Roatan Island Style Tours. All Rights Reserved.</p>
     </div>
   </footer>
 
   <!-- Mobile Menu Toggle & Automated Reviews Script -->
   <script>
-    const RIST_SCRIPT_URL = 'https://script.google.com/macros/s/https://script.google.com/macros/s/AKfycby8mwrJaAwAzj7p0vE2je9U9PCJU8wKlzuxHSyjT8lWoQrb2OFigOcN9UHNvC4GLAVY/exec';
+    const RIST_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby8mwrJaAwAzj7p0vE2je9U9PCJU8wKlzuxHSyjT8lWoQrb2OFigOcN9UHNvC4GLAVY/exec';
 
     function compressImageToBase64(file, maxWidth = 1200, quality = 0.78) {
       return new Promise((resolve, reject) => {
@@ -933,7 +932,7 @@
         };
 
         try {
-          fetch(RIST_SCRIPT_URL, {
+          await fetch(RIST_SCRIPT_URL, {
             method: 'POST',
             mode: 'no-cors',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -955,3 +954,4 @@
 
 </body>
 </html>
+```[cite: 3]
