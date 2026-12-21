@@ -697,15 +697,27 @@
           </div>
         </div>
 
-        <div class="form-group">
-          <label>Your Rating</label>
-          <div class="star-rating-input">
-            <input type="radio" id="star5" name="rating" value="5" required /><label for="star5" title="5 Stars">★</label>
-            <input type="radio" id="star4" name="rating" value="4" /><label for="star4" title="4 Stars">★</label>
-            <input type="radio" id="star3" name="rating" value="3" /><label for="star3" title="3 Stars">★</label>
-            <input type="radio" id="star2" name="rating" value="2" /><label for="star2" title="2 Stars">★</label>
-            <input type="radio" id="star1" name="rating" value="1" /><label for="star1" title="1 Star">★</label>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tour-taken">Which Tour Did You Take?</label>
+            <input type="text" id="tour-taken" name="tour" placeholder="e.g. Mangrove Tunnel, Snorkeling, Island Tour" required />
           </div>
+
+          <div class="form-group">
+            <label>Your Rating</label>
+            <div class="star-rating-input">
+              <input type="radio" id="star5" name="rating" value="5" required /><label for="star5" title="5 Stars">★</label>
+              <input type="radio" id="star4" name="rating" value="4" /><label for="star4" title="4 Stars">★</label>
+              <input type="radio" id="star3" name="rating" value="3" /><label for="star3" title="3 Stars">★</label>
+              <input type="radio" id="star2" name="rating" value="2" /><label for="star2" title="2 Stars">★</label>
+              <input type="radio" id="star1" name="rating" value="1" /><label for="star1" title="1 Star">★</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="review-subject">Subject / Review Title</label>
+          <input type="text" id="review-subject" name="subject" placeholder="e.g. Best day of our trip!" required />
         </div>
 
         <div class="form-group">
@@ -817,9 +829,69 @@
     </div>
   </footer>
 
-  <!-- Mobile Menu Toggle Script -->
+  <!-- Mobile Menu Toggle & Automated Reviews Script -->
   <script>
+    const RIST_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby8mwrJaAwAzj7p0vE2je9U9PCJU8wKIzuxHSyjT8lWoQrb2OFigOcN9UHNvC4GLAVY/exec';
+
+    function compressImageToBase64(file, maxWidth = 1200, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve({ base64: dataUrl, mimeType: 'image/jpeg', name: file.name });
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function loadSheetReviews() {
+      const list = document.querySelector('.reviews-list');
+      if (!list) return;
+
+      try {
+        const res = await fetch(RIST_SCRIPT_URL);
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.reviews)) return;
+
+        list.querySelectorAll('.sheet-review').forEach(el => el.remove());
+
+        data.reviews.forEach(rev => {
+          const starsCount = Math.max(1, Math.min(5, Number(rev.rating) || 5));
+          const starsHtml = Array.from({ length: starsCount }, () => '<i class="fa-solid fa-star"></i>').join('');
+          const article = document.createElement('article');
+          article.className = 'review-card sheet-review';
+          article.innerHTML = `
+            ${rev.photoUrl ? `<div class="review-img-wrapper"><img src="${rev.photoUrl}" alt="${rev.name}'s Roatan Island Style Tour" loading="lazy"></div>` : ''}
+            <div class="review-content">
+              <div class="review-stars">${starsHtml}</div>
+              ${rev.subject ? `<h3 class="review-subject">${rev.subject}</h3>` : ''}
+              <p class="review-quote">"${rev.message}"</p>
+              <div class="review-author">
+                <i class="fa-solid fa-circle-check"></i> ${rev.name}${rev.tour ? ` — <span>${rev.tour}</span>` : ''}
+              </div>
+            </div>
+          `;
+          list.prepend(article);
+        });
+      } catch (err) {
+        console.error('Review load error:', err);
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+      // Mobile Menu Toggle
       const menuToggle = document.getElementById('menuToggle');
       const navLinks = document.getElementById('navLinks');
       if (menuToggle && navLinks) {
@@ -827,6 +899,57 @@
           navLinks.classList.toggle('active');
         });
       }
+
+      // Load Sheet Reviews
+      loadSheetReviews();
+
+      // Handle Review Form Submission
+      const form = document.querySelector('.review-form');
+      if (!form) return;
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = form.querySelector('.btn-submit');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
+
+        const fileInput = document.getElementById('reviewer-photo');
+        let photoPayload = {};
+        if (fileInput && fileInput.files && fileInput.files[0]) {
+          photoPayload = await compressImageToBase64(fileInput.files[0]);
+        }
+
+        const payload = {
+          name: document.getElementById('reviewer-name').value.trim(),
+          tour: document.getElementById('tour-taken').value.trim(),
+          rating: (form.querySelector('input[name="rating"]:checked') || {}).value || '5',
+          subject: document.getElementById('review-subject').value.trim(),
+          message: document.getElementById('review-message').value.trim(),
+          source: 'Website',
+          photoBase64: photoPayload.base64 || '',
+          photoMimeType: photoPayload.mimeType || '',
+          photoName: photoPayload.name || ''
+        };
+
+        try {
+          fetch(RIST_SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+
+          form.reset();
+          alert('Thanks! Your review has been published.');
+          setTimeout(loadSheetReviews, 1200);
+        } catch (err) {
+          alert('Something went wrong submitting your review. Please try again.');
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+        }
+      });
     });
   </script>
 
