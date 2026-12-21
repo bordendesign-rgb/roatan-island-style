@@ -620,6 +620,7 @@
 </head>
 <body>
 
+  ```html
   <!-- Top Info Bar -->
   <div class="top-bar">
     <div class="top-bar-info">
@@ -680,7 +681,7 @@
       </div>
 
       <!-- Netlify Form Setup -->
-      <form class="review-form" name="tour-reviews" method="POST" data-netlify="true" enctype="multipart/form-data">
+      <form class="review-form" name="tour-reviews" method="POST" data-netlify="true" enctype="multipart/form-data" novalidate>
         <!-- Hidden field for Netlify bots -->
         <input type="hidden" name="form-name" value="tour-reviews" />
 
@@ -705,7 +706,7 @@
           <div class="form-group">
             <label>Your Rating</label>
             <div class="star-rating-input">
-              <input type="radio" id="star5" name="rating" value="5" required /><label for="star5" title="5 Stars">★</label>
+              <input type="radio" id="star5" name="rating" value="5" checked /><label for="star5" title="5 Stars">★</label>
               <input type="radio" id="star4" name="rating" value="4" /><label for="star4" title="4 Stars">★</label>
               <input type="radio" id="star3" name="rating" value="3" /><label for="star3" title="3 Stars">★</label>
               <input type="radio" id="star2" name="rating" value="2" /><label for="star2" title="2 Stars">★</label>
@@ -866,7 +867,7 @@
 
         list.querySelectorAll('.sheet-review').forEach(el => el.remove());
 
-        data.reviews.forEach(rev => {
+        [...data.reviews].reverse().forEach(rev => {
           const starsCount = Math.max(1, Math.min(5, Number(rev.rating) || 5));
           const starsHtml = Array.from({ length: starsCount }, () => '<i class="fa-solid fa-star"></i>').join('');
           const article = document.createElement('article');
@@ -908,30 +909,46 @@
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+
+        const name = document.getElementById('reviewer-name').value.trim();
+        const tour = document.getElementById('tour-taken').value.trim();
+        const rating = (form.querySelector('input[name="rating"]:checked') || {}).value || '5';
+        const subject = document.getElementById('review-subject').value.trim();
+        const message = document.getElementById('review-message').value.trim();
+
+        if (!name || !tour || !subject || !message) {
+          alert('Please fill out your name, tour, review title, and review message.');
+          return;
+        }
+
         const btn = form.querySelector('.btn-submit');
         const originalText = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
 
-        const fileInput = document.getElementById('reviewer-photo');
-        let photoPayload = {};
-        if (fileInput && fileInput.files && fileInput.files[0]) {
-          photoPayload = await compressImageToBase64(fileInput.files[0]);
-        }
-
-        const payload = {
-          name: document.getElementById('reviewer-name').value.trim(),
-          tour: document.getElementById('tour-taken').value.trim(),
-          rating: (form.querySelector('input[name="rating"]:checked') || {}).value || '5',
-          subject: document.getElementById('review-subject').value.trim(),
-          message: document.getElementById('review-message').value.trim(),
-          source: 'Website',
-          photoBase64: photoPayload.base64 || '',
-          photoMimeType: photoPayload.mimeType || '',
-          photoName: photoPayload.name || ''
-        };
-
         try {
+          const fileInput = document.getElementById('reviewer-photo');
+          let photoPayload = {};
+          if (fileInput && fileInput.files && fileInput.files[0]) {
+            try {
+              photoPayload = await compressImageToBase64(fileInput.files[0]);
+            } catch (imgErr) {
+              console.warn('Photo compression failed, submitting without photo:', imgErr);
+            }
+          }
+
+          const payload = {
+            name,
+            tour,
+            rating,
+            subject,
+            message,
+            source: 'Website',
+            photoBase64: photoPayload.base64 || '',
+            photoMimeType: photoPayload.mimeType || '',
+            photoName: photoPayload.name || ''
+          };
+
           await fetch(RIST_SCRIPT_URL, {
             method: 'POST',
             mode: 'no-cors',
@@ -941,8 +958,9 @@
 
           form.reset();
           alert('Thanks! Your review has been published.');
-          setTimeout(loadSheetReviews, 1200);
+          setTimeout(loadSheetReviews, 1500);
         } catch (err) {
+          console.error('Submit error:', err);
           alert('Something went wrong submitting your review. Please try again.');
         } finally {
           btn.disabled = false;
@@ -954,4 +972,5 @@
 
 </body>
 </html>
-```[cite: 3]
+
+```
